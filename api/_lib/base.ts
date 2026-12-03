@@ -46,8 +46,14 @@ export function handler(fn: (req: VercelRequest, res: VercelResponse) => Promise
       if (!res.headersSent) res.status(200).json(out ?? { ok: true });
     } catch (e) {
       const st = e instanceof HttpError ? e.status : 500;
-      if (st === 500) console.error(e);
-      res.status(st).json({ erro: st === 500 ? 'Erro interno' : (e as Error).message });
+      console.error(e);
+      // Erro de um provedor (Pluggy, Asaas, Kobana…): mostra quem falhou e a mensagem dele (nunca segredos).
+      const prov = e as { status?: number; body?: { message?: string; error?: string; errors?: unknown } ; message?: string };
+      if (!(e instanceof HttpError) && prov.status && prov.message?.includes('respondeu')) {
+        const det = prov.body?.message ?? prov.body?.error ?? (prov.body?.errors ? JSON.stringify(prov.body.errors).slice(0, 200) : '');
+        return void res.status(502).json({ erro: `${prov.message}${det ? `: ${det}` : ''}` });
+      }
+      res.status(st).json({ erro: st === 500 ? `Erro interno${(e as Error)?.message ? ` (${(e as Error).message.slice(0, 160)})` : ''}` : (e as Error).message });
     }
   };
 }

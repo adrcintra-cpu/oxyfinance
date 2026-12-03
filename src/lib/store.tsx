@@ -248,7 +248,7 @@ function acoesReais(demo: Acoes, c: { set: React.Dispatch<React.SetStateAction<E
           onSuccess: ({ item }: { item: { id: string } }) => rodar(() => api.registrarBanco(c.empresaId, item.id, escopos), 'Banco conectado. Extrato importado.'),
           onError: (e: { message?: string }) => c.toast(e?.message ?? 'A conexão com o banco não foi concluída.', 'erro'),
         }).init();
-      }).catch((e: Error) => c.toast(e.message.includes('respondeu') || e.message.includes('Erro interno') ? 'A Pluggy ainda não está configurada no servidor (PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET).' : e.message, 'erro'));
+      }).catch((e: Error) => c.toast(e.message, 'erro'));
     },
     sincronizar: (contaId: string) => {
       const conta = c.estado.contas.find((x) => x.id === contaId);

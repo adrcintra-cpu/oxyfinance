@@ -13,10 +13,14 @@ export async function sincronizarItem(companyId: string, itemId: string, titular
   const { data: cats } = await db.from('categories').select('id, nome, tipo, grupo, cor, palavras');
   const desde = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
   let novas = 0;
-  for (const a of (await pluggy.contas(itemId)).results) {
+  const erros: string[] = [];
+  const instituicao = (await pluggy.item(itemId).catch(() => null))?.connector?.name;
+  const contas = await pluggy.contas(itemId).catch((e) => { throw Object.assign(e, { message: `Pluggy (contas): ${e.message}` }); });
+  for (const a of contas.results) {
+   try {
     const { data: conta } = await db.from('bank_accounts').upsert({
-      company_id: companyId, consent_id: cons.id, externo_id: a.id, banco: a.name, numero_mascarado: `•••• ${a.number.slice(-4)}`,
-      tipo: a.type === 'CREDIT' ? 'cartao' : a.subtype === 'SAVINGS_ACCOUNT' ? 'poupanca' : 'corrente', titular_tipo: titular, apelido: a.name,
+      company_id: companyId, consent_id: cons.id, externo_id: a.id, banco: instituicao ?? a.name, numero_mascarado: `•••• ${a.number.slice(-4)}`,
+      tipo: a.type === 'CREDIT' ? 'cartao' : a.subtype === 'SAVINGS_ACCOUNT' ? 'poupanca' : 'corrente', titular_tipo: titular, apelido: `${instituicao ? instituicao + ' · ' : ''}${a.name}`,
       saldo_centavos: Math.round(a.balance * 100), saldo_em: new Date().toISOString(), ultima_sincronizacao: new Date().toISOString(),
     }, { onConflict: 'company_id,externo_id' }).select('id').single();
     if (!conta) continue;
@@ -30,12 +34,18 @@ export async function sincronizarItem(companyId: string, itemId: string, titular
         category_id: sug?.categoriaId, categoria_origem: sug?.origem, confianca: sug?.confianca, bruto: { category: t.category, type: t.type } });
     }
     for (let i = 0; i < lote.length; i += 500) {
-      const { data } = await db.from('transactions').upsert(lote.slice(i, i + 500), { onConflict: 'account_id,externo_id', ignoreDuplicates: true }).select('id');
+      const { data, error } = await db.from('transactions').upsert(lote.slice(i, i + 500), { onConflict: 'account_id,externo_id', ignoreDuplicates: true }).select('id');
+      if (error) throw new Error(`gravar transações: ${error.message}`);
       novas += data?.length ?? 0;
     }
+   } catch (e) {
+    // Uma conta com problema não impede as outras; o motivo fica na auditoria para diagnóstico.
+    const det = (e as { body?: unknown; message?: string });
+    erros.push(`${a.name}: ${det.message ?? 'erro'} ${det.body ? JSON.stringify(det.body).slice(0, 300) : ''}`);
+   }
   }
-  await auditar({ companyId, ator: 'sistema', acao: 'sincronizou extrato', entidade: 'bank_consents', entidadeId: cons.id, dados: { novas } });
-  return { novas };
+  await auditar({ companyId, ator: 'sistema', acao: erros.length ? 'sincronizou extrato com erros' : 'sincronizou extrato', entidade: 'bank_consents', entidadeId: cons.id, dados: { novas, erros } });
+  return { novas, erros: erros.length };
 }
 
 export default handler(async (req) => {
