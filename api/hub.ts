@@ -21,7 +21,14 @@ export default async function (req: VercelRequest, res: VercelResponse) {
   if (!v?.length) return res.json({ access: false });
   const { data: emps } = await fiscal.from('companies').select('id, org_id').in('org_id', v.map((x) => x.org_id));
   const ids = (emps ?? []).filter((c) => { const m = v.find((x) => x.org_id === c.org_id); return m && (!m.empresas || m.empresas.includes(c.id)); }).map((c) => c.id);
-  if (req.body?.action === 'acesso') return res.json({ access: true, url: `${(process.env.PUBLIC_URL ?? '').replace(/\/+$/, '')}/` });
+  if (req.body?.action === 'acesso') {
+    // Mesmo contrato do OxyFiscal: link de uso único que vira sessão no OxyFinance (Entrar.tsx faz o verifyOtp).
+    const { data, error } = await pub.auth.admin.generateLink({ type: 'magiclink', email });
+    const hashed = data?.properties?.hashed_token;
+    if (error || !hashed) return res.json({ access: true, error: 'Não foi possível gerar o acesso.' });
+    const rota = typeof req.body?.para === 'string' ? req.body.para.replace(/[^a-z-]/g, '') : '';
+    return res.json({ access: true, url: `${(process.env.PUBLIC_URL || 'https://finance.oxyhub.com.br').replace(/\/+$/, '')}/?token_hash=${encodeURIComponent(hashed)}&type=magiclink${rota ? `#${rota}` : ''}` });
+  }
   const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
   const [ap, venc, dda] = await Promise.all([
     db.from('approvals').select('id', { count: 'exact', head: true }).in('company_id', ids).eq('status', 'pendente'),

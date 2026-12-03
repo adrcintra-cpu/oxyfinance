@@ -12,13 +12,16 @@ import type {
   EnvioCobranca, EventoAuditoria, Integracao, Meta, Movimento, Recorrente, Regua,
 } from './types';
 import { brl, dataBr } from './format';
+import { supabase } from './supabase';
+import { api } from './api';
 
 export interface Estado {
   empresas: Empresa[]; categorias: Categoria[]; contrapartes: Contraparte[]; consentimentos: ConsentimentoBancario[]; contas: ContaBancaria[];
   movimentos: Movimento[]; pagar: ContaPagar[]; receber: ContaReceber[]; cobrancas: Cobranca[]; reguas: Regua[]; envios: EnvioCobranca[];
   dda: BoletoDDA[]; cartoes: Cartao[]; recorrentes: Recorrente[]; metas: Meta[]; aprovacoes: Aprovacao[]; auditoria: EventoAuditoria[];
-  integracoes: Integracao[]; notasPendentes: typeof D.NOTAS_OXYFISCAL;
+  integracoes: Integracao[]; notasPendentes: NotaPendente[];
 }
+export interface NotaPendente { id: string; companyId: string; numero: number; cliente: string; clienteId: string; valor: number; liquido: number; emitidaEm: string; competencia: string; retencoes: number }
 interface Toast { id: number; texto: string; tipo?: 'ok' | 'erro' | 'info' }
 
 const inicial = (): Estado => ({
@@ -171,13 +174,21 @@ function useAcoes(set: React.Dispatch<React.SetStateAction<Estado>>, usuario: st
 type Acoes = ReturnType<typeof useAcoes>;
 interface Ctx extends Acoes {
   estado: Estado; empresa: Empresa; empresas: Empresa[]; setEmpresaId: (id: string) => void;
-  usuario: { nome: string; papel: string }; sair: () => void; modoReal: boolean; toasts: Toast[]; toast: (t: string, tipo?: Toast['tipo']) => void;
+  usuario: Usuario; sair: () => void; modoReal: boolean; toasts: Toast[]; toast: (t: string, tipo?: Toast['tipo']) => void;
 }
 const C = createContext<Ctx | null>(null);
 
-export function AppProvider({ children, usuario = { nome: 'André Cintra', papel: 'dono' }, sair = () => {}, modoReal = false }: { children: ReactNode; usuario?: { nome: string; papel: string }; sair?: () => void; modoReal?: boolean }) {
-  const [estado, set] = useState<Estado>(inicial);
-  const [empresaId, setEmpresaIdRaw] = useState(() => { try { return localStorage.getItem('oxyfinance.empresa') ?? 'emp-oxycom'; } catch { return 'emp-oxycom'; } });
+export interface Usuario { nome: string; papel: string; id?: string }
+
+export function AppProvider({ children, usuario = { nome: 'André Cintra', papel: 'dono' }, sair = () => {}, modoReal = false, inicial: estadoInicial, recarregar }: {
+  children: ReactNode; usuario?: Usuario; sair?: () => void; modoReal?: boolean; inicial?: Estado; recarregar?: () => Promise<Estado>;
+}) {
+  const [estado, set] = useState<Estado>(() => estadoInicial ?? inicial());
+  const [empresaId, setEmpresaIdRaw] = useState(() => {
+    const ids = (estadoInicial ?? inicial()).empresas.map((e) => e.id);
+    try { const s = localStorage.getItem('oxyfinance.empresa'); if (s && ids.includes(s)) return s; } catch { /* */ }
+    return ids[0] ?? '';
+  });
   const setEmpresaId = (id: string) => { setEmpresaIdRaw(id); try { localStorage.setItem('oxyfinance.empresa', id); } catch { /* sem armazenamento */ } };
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toast = useCallback((texto: string, tipo: Toast['tipo'] = 'ok') => {
@@ -185,9 +196,56 @@ export function AppProvider({ children, usuario = { nome: 'André Cintra', papel
     setToasts((t) => [...t, { id, texto, tipo }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4800);
   }, []);
-  const acoes = useAcoes(set, usuario.nome, toast, empresaId);
+  const demo = useAcoes(set, usuario.nome, toast, empresaId);
+  const acoes = modoReal && recarregar ? acoesReais(demo, { set, toast, recarregar, empresaId, estado }) : demo;
   const empresa = estado.empresas.find((e) => e.id === empresaId) ?? estado.empresas[0];
   return <C.Provider value={{ ...acoes, estado, empresa, empresas: estado.empresas, setEmpresaId, usuario, sair, modoReal, toasts, toast }}>{children}</C.Provider>;
+}
+
+/**
+ * Modo real: cada ação chama o servidor (/api) ou grava direto no Supabase quando o RLS permite,
+ * e depois recarrega o estado. Ações que dependem de provedores ainda sem credenciais avisam e não fazem nada.
+ */
+function acoesReais(demo: Acoes, c: { set: React.Dispatch<React.SetStateAction<Estado>>; toast: (t: string, tipo?: Toast['tipo']) => void; recarregar: () => Promise<Estado>; empresaId: string; estado: Estado }): Acoes {
+  const fin = () => supabase.schema('finance');
+  const rodar = (fn: () => Promise<unknown>, ok?: string) => {
+    fn().then(async () => { c.set(await c.recarregar()); if (ok) c.toast(ok); }).catch((e: Error) => c.toast(e.message, 'erro'));
+  };
+  const semProvedor = (nome: string) => () => c.toast(`${nome} ainda não está configurado. Disponível depois de cadastrar as credenciais de teste.`, 'info');
+  return {
+    ...demo,
+    aprovar: (id: string) => rodar(async () => {
+      const r = await api.decidir(id, 'aprovada');
+      const a = c.estado.aprovacoes.find((x) => x.id === id);
+      if (r.status === 'aprovada' && r.token && a?.tipo === 'cobranca') await api.emitirCobranca(a.referenciaId, r.token);
+    }, 'Aprovação registrada.'),
+    rejeitar: (id: string, motivo: string) => rodar(() => api.decidir(id, 'rejeitada', motivo), 'Rejeitado e registrado na auditoria.'),
+    solicitarPagamento: (id: string) => rodar(() => api.solicitarAprovacao(c.empresaId, 'pagamento', id), 'Enviado para aprovação.'),
+    confirmarPagamento: (id: string) => rodar(() => api.baixar(id), 'Pagamento confirmado. Cobranças futuras interrompidas.'),
+    registrarPrevisao: (id: string, data: string, _f: unknown, obs?: string) => rodar(() => api.previsao(id, data, obs), 'Previsão registrada.'),
+    importarNota: (id: string) => rodar(() => api.importarNota(c.empresaId, id), 'Nota importada. A cobrança aguarda aprovação.'),
+    categorizar: (movId: string, catId: string) => rodar(async () => { const { error } = await fin().from('transactions').update({ category_id: catId, categoria_origem: 'manual', confianca: 1 }).eq('id', movId); if (error) throw new Error(error.message); }),
+    conciliarPar: (movId: string, tipo: 'pagar' | 'receber', tituloId: string, score: number) => rodar(async () => {
+      const { error } = await fin().from('transactions').update({ conciliado_tipo: tipo, conciliado_id: tituloId, conciliado_metodo: 'manual', conciliado_score: score }).eq('id', movId);
+      if (error) throw new Error(error.message);
+      if (tipo === 'receber') await api.baixar(tituloId);
+      else { const r = await fin().from('payables').update({ status: 'pago', pago_em: new Date().toISOString().slice(0, 10) }).eq('id', tituloId); if (r.error) throw new Error(r.error.message); }
+    }, 'Conciliado.'),
+    alternarRecorrente: (id: string) => rodar(async () => { const r = c.estado.recorrentes.find((x) => x.id === id); const { error } = await fin().from('recurring').update({ ativa: !r?.ativa }).eq('id', id); if (error) throw new Error(error.message); }),
+    salvarRegua: (r: Regua) => rodar(async () => {
+      const linha = { company_id: c.empresaId, nome: r.nome, padrao: true, ativa: r.ativa, horario: r.horario, dias_uteis: r.diasUteis, etapas: r.etapas };
+      const { error } = r.id.startsWith('rg-') ? await fin().from('dunning_rules').insert(linha) : await fin().from('dunning_rules').update(linha).eq('id', r.id);
+      if (error) throw new Error(error.message);
+    }, 'Régua salva.'),
+    ddaIgnorar: (id: string, suspeito = false) => rodar(async () => { const { error } = await fin().from('dda_boletos').update({ status: suspeito ? 'suspeito' : 'ignorado' }).eq('id', id); if (error) throw new Error(error.message); }),
+    revogarConsentimento: (id: string) => rodar(() => api.revogar(c.empresaId, id), 'Consentimento revogado.'),
+    conectarBanco: semProvedor('O Open Finance (Pluggy)'),
+    sincronizar: semProvedor('O Open Finance (Pluggy)'),
+    simularWebhook: semProvedor('O Asaas'),
+    respostaCliente: semProvedor('O WhatsApp'),
+    pausarEnvio: semProvedor('O envio de mensagens'),
+    ddaImportar: semProvedor('O DDA (Kobana)'),
+  } as Acoes;
 }
 
 export const useApp = () => { const c = useContext(C); if (!c) throw new Error('AppProvider ausente'); return c; };
@@ -210,7 +268,7 @@ export function useEmpresaData() {
       dda: s.dda.filter((b) => b.companyId === id), cartoes: s.cartoes.filter((c) => c.companyId === id),
       recorrentes: s.recorrentes.filter((r) => r.companyId === id), metas: s.metas.filter((m) => m.companyId === id),
       aprovacoes: s.aprovacoes.filter((a) => a.companyId === id), contrapartes: s.contrapartes.filter((c) => c.companyId === id),
-      categorias: s.categorias, auditoria: s.auditoria, integracoes: s.integracoes, notasPendentes: id === 'emp-oxycom' ? s.notasPendentes : [],
+      categorias: s.categorias, auditoria: s.auditoria, integracoes: s.integracoes, notasPendentes: s.notasPendentes.filter((n) => n.companyId === id),
       saldoTotal: contas.filter((c) => c.tipo !== 'cartao').reduce((t, c) => t + c.saldo, 0),
     };
   }, [s, empresa.id]);

@@ -19,14 +19,14 @@ export function Aprovacoes() {
       {!lista.length ? <Empty icon={<LuShieldCheck />} title="Nada pendente" text="Quando o agente ou alguém da equipe pedir uma movimentação, ela aparece aqui." /> : (
         <div className="flex flex-col gap-3">
           {lista.map((a) => {
-            const jaAprovei = a.aprovadores.some((p) => p.usuario === usuario.nome);
+            const jaAprovei = a.aprovadores.some((p) => p.usuario === usuario.nome || (!!usuario.id && p.usuario === usuario.id));
             return (
               <Card key={a.id} className="p-5 grid gap-4 md:grid-cols-[1fr_auto] items-center">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 mb-1"><span className="tag tag-violet plain">{TIPO[a.tipo]}</span><StatusTag s={a.status} />{a.exigidos > 1 && <span className="tag tag-warning plain">Dupla aprovação · {a.aprovadores.filter((p) => p.decisao === 'aprovada').length}/{a.exigidos}</span>}</div>
                   <p className="m-0 font-semibold">{a.resumo}</p>
                   <p className="m-0 text-[13px] text-muted mt-1">Pedido por {a.solicitadoPor} em {dataHoraBr(a.solicitadoEm)} · integridade <span className="num">#{a.hash.slice(0, 10)}</span></p>
-                  {a.aprovadores.map((p) => <p key={p.usuario + p.em} className="m-0 text-[13px] mt-1"><LuCheck className="inline text-success-ink" /> {p.decisao === 'aprovada' ? 'Aprovado' : 'Rejeitado'} por {p.usuario} · {dataHoraBr(p.em)}</p>)}
+                  {a.aprovadores.map((p) => <p key={p.usuario + p.em} className="m-0 text-[13px] mt-1"><LuCheck className="inline text-success-ink" /> {p.decisao === 'aprovada' ? 'Aprovado' : 'Rejeitado'} por {p.usuario === usuario.id ? 'você' : p.usuario.length === 36 ? 'outra pessoa da equipe' : p.usuario} · {dataHoraBr(p.em)}</p>)}
                   {a.motivo && <p className="m-0 text-[13px] text-error-ink mt-1">Motivo: {a.motivo}</p>}
                 </div>
                 <div className="flex flex-col items-end gap-2">

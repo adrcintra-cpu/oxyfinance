@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { LuFileInput, LuMail, LuMessageCircle, LuCalendarClock, LuCircleCheck, LuWebhook, LuCopy, LuPlus, LuTrash2, LuShieldAlert, LuScanBarcode, LuSend, LuPause, LuQrCode } from 'react-icons/lu';
 import { Card, Drawer, Empty, Field, Kpi, NextStep, PageHead, Sandbox, Seg, StatusTag } from '../components/ui';
 import type { Rota } from '../components/Shell';
-import { HOJE } from '../demo/data';
+import { HOJE, REGUAS } from '../demo/data';
 import { useFinancas } from '../lib/derivados';
 import { addDias, analisarBoletoDDA, dataEsperada, diffDias, probabilidadeRecebimento, renderModelo } from '../lib/engine';
 import { useApp, useEmpresaData } from '../lib/store';
@@ -138,7 +138,7 @@ const DIAS_ROTULO = (d: number) => d < 0 ? `${-d} dia(s) antes` : d === 0 ? 'No 
 export function ReguaPage() {
   const { salvarRegua } = useApp();
   const e = useEmpresaData();
-  const [r, setR] = useState<Regua>(() => structuredClone(e.reguas[0]));
+  const [r, setR] = useState<Regua>(() => structuredClone(e.reguas[0] ?? { ...REGUAS[0], id: 'rg-nova' }));
   const atual = (i: number, p: Partial<EtapaRegua>) => setR({ ...r, etapas: r.etapas.map((x, j) => j === i ? { ...x, ...p } : x) });
   const vars = { nome: 'Vitta Clínicas', valor: 'R$ 8.500,00', vencimento: '10/12', link: 'oxy.fi/c/8813', pix: '00020126…' };
   return (

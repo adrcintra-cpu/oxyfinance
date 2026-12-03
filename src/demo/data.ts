@@ -247,6 +247,6 @@ export const INTEGRACOES: Integracao[] = [
 
 /** Notas autorizadas no OxyFiscal ainda sem conta a receber (para a tela de importação). */
 export const NOTAS_OXYFISCAL = [
-  { id: 'nf-8', numero: 8, cliente: 'Norte Engenharia S.A.', clienteId: 'cli-norte', valor: 1450000, liquido: 1382150, emitidaEm: d(-1), competencia: MES, retencoes: 67850 },
-  { id: 'nf-9', numero: 9, cliente: 'Vitta Clínicas Integradas', clienteId: 'cli-vitta', valor: 320000, liquido: 305120, emitidaEm: d(0), competencia: MES, retencoes: 14880 },
+  { id: 'nf-8', companyId: 'emp-oxycom', numero: 8, cliente: 'Norte Engenharia S.A.', clienteId: 'cli-norte', valor: 1450000, liquido: 1382150, emitidaEm: d(-1), competencia: MES, retencoes: 67850 },
+  { id: 'nf-9', companyId: 'emp-oxycom', numero: 9, cliente: 'Vitta Clínicas Integradas', clienteId: 'cli-vitta', valor: 320000, liquido: 305120, emitidaEm: d(0), competencia: MES, retencoes: 14880 },
 ];

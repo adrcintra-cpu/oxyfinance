@@ -26,6 +26,6 @@ function Rotas() {
 export default function App() {
   if (MODO_DEMO) return <AppProvider><Rotas /><Toasts /></AppProvider>;
   return (
-    <Entrar>{({ usuario, sair }) => <AppProvider usuario={usuario} sair={sair} modoReal><Rotas /><Toasts /></AppProvider>}</Entrar>
+    <Entrar>{({ estado, usuario, sair, recarregar }) => <AppProvider inicial={estado} usuario={usuario} sair={sair} recarregar={recarregar} modoReal><Rotas /><Toasts /></AppProvider>}</Entrar>
   );
 }

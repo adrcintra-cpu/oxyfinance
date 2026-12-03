@@ -7,6 +7,5 @@ import { createClient } from '@supabase/supabase-js';
 const env = (import.meta as any).env ?? {};
 export const supabase = createClient(env.VITE_SUPABASE_URL || 'http://localhost', env.VITE_SUPABASE_ANON_KEY || 'demo', {
   db: { schema: 'finance' },
-  // Mesma chave de sessão do OxyFiscal: quem entrou em um, já está logado no outro (mesmo domínio *.oxyhub.com.br).
-  auth: { persistSession: true, autoRefreshToken: true, storageKey: 'oxyhub.auth' },
+    auth: { persistSession: true, autoRefreshToken: true, storageKey: 'oxyfinance.auth' },
 });
