@@ -40,6 +40,7 @@ export default handler(async (req) => {
       if (amb !== c.ambiente) throw new HttpError(409, `Cobrança criada em ${c.ambiente}, servidor em ${amb}`);
       const { data: cli } = await fiscal.from('clients').select('nome, documento, email').eq('id', c.receivables.client_id).single();
       let upd: Record<string, unknown>;
+      try {
       if (c.provedor === 'asaas') {
         const customer = await asaas.cliente(amb, { nome: cli!.nome, documento: cli!.documento, email: cli!.email, ref: c.receivables.client_id });
         const p = await asaas.cobrar(amb, { customer, billingType: c.meio === 'pix' ? 'PIX' : c.meio === 'boleto' ? 'BOLETO' : 'UNDEFINED', valor: c.valor_centavos, vencimento: c.vencimento, descricao: c.receivables.descricao, ref: c.id, multaPct: +c.multa_pct, jurosMesPct: +c.juros_mes_pct });
@@ -48,6 +49,13 @@ export default handler(async (req) => {
       } else {
         const k = await kobana.emitirBoleto(amb, { valor: c.valor_centavos, vencimento: c.vencimento, nome: cli!.nome, documento: cli!.documento, email: cli!.email, descricao: c.receivables.descricao, ref: c.id });
         upd = { externo_id: String(k.id), url_fatura: k.url, linha_digitavel: k.line };
+      }
+      } catch (e) {
+        // O provedor recusou: nada foi emitido. Abre nova aprovação para poder tentar de novo.
+        const payload = { id: c.id, valor: c.valor_centavos, vencimento: c.vencimento, meio: c.meio, receivable: c.receivable_id };
+        const nova = await solicitar({ companyId: c.company_id, tipo: 'cobranca', referenciaId: c.id, resumo: `Emitir boleto + PIX · ${c.receivables.descricao}`, valor: c.valor_centavos, payload, ctx });
+        await db.from('charges').update({ status: 'aguardando_aprovacao', approval_id: nova }).eq('id', c.id);
+        throw new HttpError(502, `Nada foi emitido: ${(e as Error).message}. A cobrança voltou para aprovação.`);
       }
       await db.from('charges').update({ ...upd, status: 'emitida', emitida_em: new Date().toISOString() }).eq('id', c.id);
       // agenda a régua do título

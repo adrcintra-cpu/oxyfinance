@@ -170,7 +170,8 @@ export function projetarFluxo(a: {
     add(d, 'e', Math.round(saldo * p));
     add(r.vencimento, 'eo', saldo);
     const atraso = diffDias(a.hoje, r.vencimento);
-    if (atraso <= 0 || (r.previsoes.some((x) => !x.cumprida && x.data >= a.hoje) && atraso <= 30)) add(d, 'ep', saldo);
+    // Pessimista: nunca acima do realista — recebe 70% do esperado, 10 dias depois; muito atrasado sem previsão não entra.
+    if (atraso <= 0 || (r.previsoes.some((x) => !x.cumprida && x.data >= a.hoje) && atraso <= 30)) add(addDias(d, 10), 'ep', Math.round(saldo * p * 0.7));
   }
   const lancadosRec = new Set(a.pagar.filter((p) => p.recorrenteId).map((p) => `${p.recorrenteId}|${p.vencimento}`));
   for (const p of a.pagar) if (!['pago', 'cancelado'].includes(p.status)) add(p.vencimento, 's', p.valor);
@@ -410,7 +411,7 @@ export function gerarInsights(a: {
   const suspeitos = a.dda.filter((b) => b.status === 'novo' && b.alerta);
   if (suspeitos.length) out.push({ id: 'dda', severidade: 'critico', titulo: `${suspeitos.length} boleto(s) DDA com alerta`, texto: suspeitos[0].alerta!, acao: { rotulo: 'Revisar DDA', rota: 'dda' } });
   const folga = a.saldoTotal - a.despesaMediaMensal * 3;
-  if (folga > 0 && a.projecao30.menorSaldo.valor > a.despesaMediaMensal) out.push({ id: 'aplicar', severidade: 'oportunidade', titulo: `${brl(folga)} acima da reserva de 3 meses`, texto: 'Esse valor pode ir para uma aplicação de liquidez diária sem afetar a operação. Decisão sua; não é recomendação de investimento.', impacto: folga });
+  if (a.despesaMediaMensal > 0 && folga > 0 && a.projecao30.menorSaldo.valor > a.despesaMediaMensal) out.push({ id: 'aplicar', severidade: 'oportunidade', titulo: `${brl(folga)} acima da reserva de 3 meses`, texto: 'Esse valor pode ir para uma aplicação de liquidez diária sem afetar a operação. Decisão sua; não é recomendação de investimento.', impacto: folga });
   if (a.naoCategorizados) out.push({ id: 'categorizar', severidade: 'info', titulo: `${a.naoCategorizados} lançamentos sem categoria`, texto: 'Revise para que a DRE e as metas fiquem corretas.', acao: { rotulo: 'Categorizar', rota: 'extrato' } });
   if (a.pendentesConciliacao) out.push({ id: 'conciliar', severidade: 'info', titulo: `${a.pendentesConciliacao} sugestões de conciliação`, texto: 'Confirme os pares encontrados no extrato.', acao: { rotulo: 'Conciliar', rota: 'conciliacao' } });
   const ordem = { critico: 0, atencao: 1, oportunidade: 2, info: 3 };

@@ -34,7 +34,7 @@ export function Painel({ ir }: { ir: (r: Rota) => void }) {
       )}
 
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi label="Saldo em contas" cor="#2563eb" value={brl(e.saldoTotal, { compact: true })} foot={`${f.runwayMeses.toLocaleString('pt-BR')} meses de despesas`} origem="Open Finance" onClick={() => ir('contas')} />
+        <Kpi label="Saldo em contas" cor="#2563eb" value={brl(e.saldoTotal, { compact: true })} foot={f.despesaMediaMensal ? `${f.runwayMeses.toLocaleString('pt-BR')} meses de despesas` : 'sem histórico de despesas ainda'} origem="Open Finance" onClick={() => ir('contas')} />
         <Kpi label="A receber em 30 dias" cor="#10b981" value={brl(f.aReceber30, { compact: true })} zero={!f.aReceber30} foot={`${f.vencidos.length} vencido(s) · ${brl(f.totalVencido, { compact: true })}`} origem="Receber" onClick={() => ir('receber')} />
         <Kpi label="A pagar em 30 dias" cor="#7c3aed" value={brl(f.aPagar30, { compact: true })} zero={!f.aPagar30} foot={`${e.pagar.filter((p) => p.status === 'aguardando_aprovacao').length} aguardando aprovação`} origem="Pagar" onClick={() => ir('pagar')} />
         <Kpi label="Menor saldo previsto" cor={f.p30.menorSaldo.valor < 0 ? '#ef4444' : '#22d3ee'} value={brl(f.p30.menorSaldo.valor, { compact: true })} foot={`em ${dataBr(f.p30.menorSaldo.data)}`} origem="Projeção 30 dias" onClick={() => ir('fluxo')} />
