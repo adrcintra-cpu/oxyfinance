@@ -12,7 +12,12 @@ const fin = () => supabase.schema('finance');
 const ok = <T,>(r: { data: T | null; error: { message: string } | null }, onde: string): T => { if (r.error) throw new Error(`${onde}: ${r.error.message}`); return (r.data ?? []) as T; };
 const CORES = ['#2563eb', '#7c3aed', '#22d3ee', '#10b981'];
 
+let saudeCache: Promise<any> | null = null;
+/** O /api/health só muda quando uma variável é trocada na Vercel: busca uma vez por sessão, em paralelo com os dados. */
+function saude() { return (saudeCache ??= fetch('/api/health').then((r) => r.json()).catch(() => { saudeCache = null; return null; })); }
+
 export async function carregarTudo(): Promise<Estado> {
+  const saudeP = saude();
   const emps = ok(await fiscal().from('companies').select('id, org_id, cnpj, razao, fantasia, regime, tipo_pessoa').order('razao'), 'empresas') as any[];
   const ids = emps.map((e) => e.id);
   if (!ids.length) return vazio([]);
@@ -36,7 +41,7 @@ export async function carregarTudo(): Promise<Estado> {
     fin().from('goals').select('*').in('company_id', ids),
     fin().from('approvals').select('*, approval_votes(user_id, decisao, em)').in('company_id', ids).order('solicitado_em', { ascending: false }),
     fin().from('audit_log').select('*').in('company_id', ids).order('criado_em', { ascending: false }).limit(300),
-    fiscal().from('invoices').select('id, company_id, client_id, numero, competencia, valor_centavos, calculo, calculo_autorizado, atualizado_em').eq('status', 'autorizada'),
+    fiscal().from('invoices').select('id, company_id, client_id, numero, ambiente, competencia, valor_centavos, calculo, calculo_autorizado, atualizado_em').eq('status', 'autorizada'),
   ]);
   const clientes = ok(cli, 'clientes') as any[];
   const pr = new Map((ok(prefs, 'preferências') as any[]).map((p) => [p.client_id, p]));
@@ -72,17 +77,17 @@ export async function carregarTudo(): Promise<Estado> {
     aprovacoes: (ok(apv, 'aprovações') as any[]).map((a): Aprovacao => ({ id: a.id, companyId: a.company_id, tipo: a.tipo, referenciaId: a.referencia_id, resumo: a.resumo, valor: Number(a.valor_centavos), solicitadoPor: a.solicitado_por_ia ? 'Agente OxyFinance' : 'Equipe', solicitadoEm: a.solicitado_em.slice(0, 16), status: a.status === 'executada' ? 'aprovada' : a.status, hash: a.hash, exigidos: a.exigidos, motivo: a.motivo ?? undefined,
       aprovadores: (a.approval_votes ?? []).map((v: any) => ({ usuario: v.user_id, em: v.em.slice(0, 16), decisao: v.decisao })) })),
     auditoria: (ok(aud, 'auditoria') as any[]).map((a): EventoAuditoria => ({ id: String(a.id), em: a.criado_em.slice(0, 16), usuario: a.ator === 'ia' ? 'Agente OxyFinance' : a.ator === 'sistema' ? 'Sistema' : 'Equipe', acao: a.acao, entidade: a.entidade, entidadeId: a.entidade_id ?? undefined, detalhe: a.dados ? JSON.stringify(a.dados).slice(0, 140) : undefined })),
-    integracoes: await integracoes(),
+    integracoes: await integracoes(saudeP),
     notasPendentes: (ok(notas, 'notas do OxyFiscal') as any[]).filter((n) => !comTitulo.has(n.id)).map((n) => ({
       id: n.id, companyId: n.company_id, numero: Number(n.numero), cliente: nomeCli.get(n.client_id) ?? '—', clienteId: n.client_id, valor: Number(n.valor_centavos), liquido: Number(liquido(n)),
-      emitidaEm: (n.atualizado_em ?? '').slice(0, 10), competencia: String(n.competencia).slice(0, 7), retencoes: Number(n.valor_centavos) - Number(liquido(n)),
+      emitidaEm: (n.atualizado_em ?? '').slice(0, 10), competencia: String(n.competencia).slice(0, 7), retencoes: Number(n.valor_centavos) - Number(liquido(n)), ambiente: n.ambiente,
     })),
   };
 }
 
 /** Situação das integrações lida do /api/health (nenhum segredo trafega: só true/false). */
-async function integracoes(): Promise<Integracao[]> {
-  const h = await fetch('/api/health').then((r) => r.json()).catch(() => null);
+async function integracoes(saudeP: Promise<any>): Promise<Integracao[]> {
+  const h = await saudeP;
   const mapa: Record<string, string> = { pluggy: 'PLUGGY_CLIENT_ID', asaas: 'ASAAS_API_KEY_SANDBOX', kobana: 'KOBANA_TOKEN_SANDBOX', whatsapp: 'WHATSAPP_TOKEN', resend: 'RESEND_API_KEY', openai: 'OPENAI_API_KEY' };
   return INTEGRACOES.map((i) => ({ ...i, ultimaChamada: undefined, ambiente: i.id === 'openai' ? 'producao' : (h?.ambiente ?? 'sandbox'),
     status: i.id === 'oxyfiscal' ? 'conectado' : h?.integracoes?.[mapa[i.id]] ? 'conectado' : 'aguardando_credenciais' }));
