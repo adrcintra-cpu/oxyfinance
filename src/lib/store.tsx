@@ -231,6 +231,25 @@ function acoesReais(demo: Acoes, c: { set: React.Dispatch<React.SetStateAction<E
       if (tipo === 'receber') await api.baixar(tituloId);
       else { const r = await fin().from('payables').update({ status: 'pago', pago_em: new Date().toISOString().slice(0, 10) }).eq('id', tituloId); if (r.error) throw new Error(r.error.message); }
     }, 'Conciliado.'),
+    conciliarAutomatico: () => {
+      api.conciliar(c.empresaId).then(async ({ conciliados }) => {
+        c.set(await c.recarregar());
+        c.toast(conciliados ? `${conciliados} conciliação(ões) automática(s) com alta confiança.` : 'Nenhum par com confiança suficiente. Confirme as sugestões abaixo.', conciliados ? 'ok' : 'info');
+      }).catch((e: Error) => c.toast(e.message, 'erro'));
+    },
+    autoCategorizar: () => rodar(async () => {
+      // Regras e histórico (motor) gravados no banco; a IA entra no servidor para o que sobrar (próxima etapa).
+      const cats = c.estado.categorias;
+      const movs = c.estado.movimentos.filter((m) => m.companyId === c.empresaId && !m.categoriaId);
+      let q = 0;
+      for (const m of movs) {
+        const s = sugerirCategoria(m.descricao, m.valor, cats, c.estado.movimentos);
+        if (!s) continue;
+        const { error } = await fin().from('transactions').update({ category_id: s.categoriaId, categoria_origem: s.origem, confianca: s.confianca }).eq('id', m.id);
+        if (!error) q++;
+      }
+      c.toast(q ? `${q} lançamento(s) categorizados pelas regras e pelo seu histórico.` : 'Nenhum lançamento reconhecido pelas regras. Categorize à mão: o sistema aprende com as suas escolhas.', q ? 'ok' : 'info');
+    }),
     alternarRecorrente: (id: string) => rodar(async () => { const r = c.estado.recorrentes.find((x) => x.id === id); const { error } = await fin().from('recurring').update({ ativa: !r?.ativa }).eq('id', id); if (error) throw new Error(error.message); }),
     salvarRegua: (r: Regua) => rodar(async () => {
       const linha = { company_id: c.empresaId, nome: r.nome, padrao: true, ativa: r.ativa, horario: r.horario, dias_uteis: r.diasUteis, etapas: r.etapas };
