@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <script>try{if(localStorage.getItem("oxyfinance-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OxyFinance · Oxyhub</title>
+    <meta name="description" content="Seu financeiro conectado à inteligência." />
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Saira:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+    <!-- Padrão Oxyhub: abre dentro do Hub (copiar oxyhub-embed.js e liquid-lens.js do repositório do Hub para /public) -->
+    <script src="/oxyhub-embed.js" defer></script>
+    <script src="/liquid-lens.js" data-selector=".glass, .glass-strong, .glass-btn, .glass-tint" defer></script>
+  </body>
+</html>

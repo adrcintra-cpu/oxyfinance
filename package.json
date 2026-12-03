@@ -1,0 +1,38 @@
+{
+  "name": "oxyfinance",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "OxyFinance — Seu financeiro conectado à inteligência.",
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "dev": "vite",
+    "dev:api": "vercel dev",
+    "build": "vite build",
+    "preview:demo": "node scripts/build-preview.mjs",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "db:push": "supabase db push",
+    "db:types": "supabase gen types typescript --linked --schema finance > src/lib/database.types.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.0",
+    "openai": "^5.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-icons": "^5.5.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vercel/node": "^5.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vite": "^7.0.0"
+  }
+}
