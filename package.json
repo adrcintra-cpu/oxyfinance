@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "description": "OxyFinance — Seu financeiro conectado à inteligência.",
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "vite",
     "dev:api": "vercel dev",
@@ -20,7 +22,8 @@
     "openai": "^5.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-icons": "^5.5.0"
+    "react-icons": "^5.5.0",
+    "pluggy-connect-sdk": ">=2.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",

@@ -15,7 +15,7 @@ const js = await build({
   entryPoints: [path.join(root, 'src/main.tsx')],
   bundle: true, minify: true, write: false, format: 'iife', target: 'es2020', jsx: 'automatic',
   nodePaths, loader: { '.css': 'empty' },
-  alias: { '@supabase/supabase-js': path.join(root, 'scripts/stub-supabase.js') },
+  alias: { '@supabase/supabase-js': path.join(root, 'scripts/stub-supabase.js'), 'pluggy-connect-sdk': path.join(root, 'scripts/stub-supabase.js') },
   define: { 'process.env.NODE_ENV': '"production"', __OXY_DEMO__: 'true', 'import.meta.env': '{}' },
   logLevel: 'warning',
 });

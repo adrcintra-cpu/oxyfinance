@@ -20,7 +20,7 @@ const h = async () => ({ 'X-API-KEY': await apiKey() });
 export const pluggy = {
   /** Token curto para o widget. clientUserId = empresa (isola os itens por empresa). */
   connectToken: async (companyId: string, itemId?: string) =>
-    req<{ accessToken: string }>(`${BASE}/connect_token`, { method: 'POST', headers: await h(), json: { itemId, options: { clientUserId: companyId, webhookUrl: `${process.env.PUBLIC_URL}/api/webhooks/pluggy?token=${process.env.PLUGGY_WEBHOOK_TOKEN}`, avoidDuplicates: true } } }),
+    req<{ accessToken: string }>(`${BASE}/connect_token`, { method: 'POST', headers: await h(), json: { itemId, options: { clientUserId: companyId, avoidDuplicates: true, ...(process.env.PUBLIC_URL && process.env.PLUGGY_WEBHOOK_TOKEN ? { webhookUrl: `${process.env.PUBLIC_URL.replace(/\/+$/, '')}/api/webhooks/pluggy?token=${process.env.PLUGGY_WEBHOOK_TOKEN}` } : {}) } } }),
   item: async (itemId: string) => req<{ id: string; status: string; connector: { name: string; type: string }; consentExpiresAt?: string; products?: string[] }>(`${BASE}/items/${itemId}`, { headers: await h() }),
   contas: async (itemId: string) => req<{ results: { id: string; type: 'BANK' | 'CREDIT'; subtype: string; number: string; name: string; balance: number; currencyCode: string; bankData?: { transferNumber?: string }; creditData?: { creditLimit?: number; balanceCloseDate?: string; balanceDueDate?: string; brand?: string } }[] }>(`${BASE}/accounts?itemId=${itemId}`, { headers: await h() }),
   /** Paginado; `from` em AAAA-MM-DD. Valores em reais (float) → converter para centavos com Math.round(v*100). */

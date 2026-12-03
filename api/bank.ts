@@ -7,7 +7,7 @@ import { auditar, autenticar, db, exigirPapel, handler, HttpError } from './_lib
 import { pluggy } from './_lib/providers/pluggy.js';
 import { categorizar } from '../src/lib/engine.js';
 
-export async function sincronizarItem(companyId: string, itemId: string) {
+export async function sincronizarItem(companyId: string, itemId: string, titular: 'pf' | 'pj' = 'pj') {
   const { data: cons } = await db.from('bank_consents').select('id, status').eq('item_id', itemId).eq('company_id', companyId).single();
   if (!cons || cons.status === 'revogado') throw new HttpError(409, 'Consentimento inexistente ou revogado');
   const { data: cats } = await db.from('categories').select('id, nome, tipo, grupo, cor, palavras');
@@ -16,7 +16,7 @@ export async function sincronizarItem(companyId: string, itemId: string) {
   for (const a of (await pluggy.contas(itemId)).results) {
     const { data: conta } = await db.from('bank_accounts').upsert({
       company_id: companyId, consent_id: cons.id, externo_id: a.id, banco: a.name, numero_mascarado: `•••• ${a.number.slice(-4)}`,
-      tipo: a.type === 'CREDIT' ? 'cartao' : a.subtype === 'SAVINGS_ACCOUNT' ? 'poupanca' : 'corrente', titular_tipo: 'pj', apelido: a.name,
+      tipo: a.type === 'CREDIT' ? 'cartao' : a.subtype === 'SAVINGS_ACCOUNT' ? 'poupanca' : 'corrente', titular_tipo: titular, apelido: a.name,
       saldo_centavos: Math.round(a.balance * 100), saldo_em: new Date().toISOString(), ultima_sincronizacao: new Date().toISOString(),
     }, { onConflict: 'company_id,externo_id' }).select('id').single();
     if (!conta) continue;
@@ -50,9 +50,9 @@ export default handler(async (req) => {
       const { data } = await db.from('bank_consents').upsert({ company_id: empresaId, item_id: itemId, instituicao: item.connector.name, titular_documento: empresa.cnpj, titular_tipo: empresa.tipo_pessoa ?? 'pj',
         escopos: escopos ?? item.products ?? [], concedido_por: ctx.userId, expira_em: item.consentExpiresAt ?? new Date(Date.now() + 365 * 86400000).toISOString(), status: 'ativo' }, { onConflict: 'provedor,item_id' }).select('id').single();
       await auditar({ companyId: empresaId, userId: ctx.userId, acao: 'concedeu consentimento Open Finance', entidade: 'bank_consents', entidadeId: data?.id, ip: ctx.ip, dados: { instituicao: item.connector.name, escopos } });
-      return sincronizarItem(empresaId, itemId);
+      return sincronizarItem(empresaId, itemId, empresa.tipo_pessoa ?? 'pj');
     }
-    case 'sync': return sincronizarItem(empresaId, itemId);
+    case 'sync': return sincronizarItem(empresaId, itemId, empresa.tipo_pessoa ?? 'pj');
     case 'revogar': {
       const { data: c } = await db.from('bank_consents').select('id, item_id').eq('id', consentimentoId).eq('company_id', empresaId).single();
       if (!c) throw new HttpError(404, 'Consentimento não encontrado');

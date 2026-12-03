@@ -21,7 +21,7 @@ export interface Estado {
   dda: BoletoDDA[]; cartoes: Cartao[]; recorrentes: Recorrente[]; metas: Meta[]; aprovacoes: Aprovacao[]; auditoria: EventoAuditoria[];
   integracoes: Integracao[]; notasPendentes: NotaPendente[];
 }
-export interface NotaPendente { id: string; companyId: string; numero: number; cliente: string; clienteId: string; valor: number; liquido: number; emitidaEm: string; competencia: string; retencoes: number }
+export interface NotaPendente { id: string; companyId: string; numero: number; cliente: string; clienteId: string; valor: number; liquido: number; emitidaEm: string; competencia: string; retencoes: number; ambiente?: 'homologacao' | 'producao' }
 interface Toast { id: number; texto: string; tipo?: 'ok' | 'erro' | 'info' }
 
 const inicial = (): Estado => ({
@@ -239,8 +239,23 @@ function acoesReais(demo: Acoes, c: { set: React.Dispatch<React.SetStateAction<E
     }, 'Régua salva.'),
     ddaIgnorar: (id: string, suspeito = false) => rodar(async () => { const { error } = await fin().from('dda_boletos').update({ status: suspeito ? 'suspeito' : 'ignorado' }).eq('id', id); if (error) throw new Error(error.message); }),
     revogarConsentimento: (id: string) => rodar(() => api.revogar(c.empresaId, id), 'Consentimento revogado.'),
-    conectarBanco: semProvedor('O Open Finance (Pluggy)'),
-    sincronizar: semProvedor('O Open Finance (Pluggy)'),
+    conectarBanco: (_inst: string, _tipo: 'pf' | 'pj', escopos: ConsentimentoBancario['escopos']) => {
+      // Pluggy Connect: o token sai do servidor; a pessoa escolhe o banco e autoriza na tela da Pluggy (o OxyFinance não vê a senha).
+      api.conectarBanco(c.empresaId).then(async ({ connectToken }) => {
+        const { PluggyConnect } = await import('pluggy-connect-sdk');
+        new PluggyConnect({
+          connectToken, includeSandbox: true,
+          onSuccess: ({ item }: { item: { id: string } }) => rodar(() => api.registrarBanco(c.empresaId, item.id, escopos), 'Banco conectado. Extrato importado.'),
+          onError: (e: { message?: string }) => c.toast(e?.message ?? 'A conexão com o banco não foi concluída.', 'erro'),
+        }).init();
+      }).catch((e: Error) => c.toast(e.message.includes('respondeu') || e.message.includes('Erro interno') ? 'A Pluggy ainda não está configurada no servidor (PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET).' : e.message, 'erro'));
+    },
+    sincronizar: (contaId: string) => {
+      const conta = c.estado.contas.find((x) => x.id === contaId);
+      const item = c.estado.consentimentos.find((x) => x.id === conta?.consentimentoId)?.itemId;
+      if (!item) return c.toast('Esta conta não está ligada a um consentimento Open Finance.', 'info');
+      rodar(() => api.sincronizar(c.empresaId, item), 'Extrato sincronizado.');
+    },
     simularWebhook: semProvedor('O Asaas'),
     respostaCliente: semProvedor('O WhatsApp'),
     pausarEnvio: semProvedor('O envio de mensagens'),

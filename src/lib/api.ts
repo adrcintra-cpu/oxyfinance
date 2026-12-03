@@ -22,7 +22,8 @@ async function call<T>(path: string, json?: unknown, method = json === undefined
 export const api = {
   chat: (empresaId: string, mensagem: string) => call<RespostaAgente>('/ai', { acao: 'chat', empresaId, mensagem }),
   conectarBanco: (empresaId: string) => call<{ connectToken: string }>('/bank', { acao: 'connect-token', empresaId }),
-  sincronizar: (empresaId: string, itemId: string) => call('/bank', { acao: 'sync', empresaId, itemId }),
+  registrarBanco: (empresaId: string, itemId: string, escopos: string[]) => call<{ novas: number }>('/bank', { acao: 'registrar', empresaId, itemId, escopos }),
+  sincronizar: (empresaId: string, itemId: string) => call<{ novas: number }>('/bank', { acao: 'sync', empresaId, itemId }),
   revogar: (empresaId: string, consentimentoId: string) => call('/bank', { acao: 'revogar', empresaId, consentimentoId }),
   solicitarAprovacao: (empresaId: string, tipo: string, referenciaId: string) => call<{ aprovacaoId: string }>('/approvals', { acao: 'solicitar', empresaId, tipo, referenciaId }),
   decidir: (aprovacaoId: string, decisao: 'aprovada' | 'rejeitada', motivo?: string) => call<{ status: string; token?: string }>('/approvals', { acao: 'decidir', aprovacaoId, decisao, motivo }),
