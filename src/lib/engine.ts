@@ -321,7 +321,7 @@ export function provisionarImpostos(a: { regime: 'presumido' | 'simples' | 'real
     { tributo: 'IRPJ (provisão)', aliquota: 4.8, valor: Math.max(0, irpj - a.retencoes.irrf), dia: 30 },
     { tributo: 'CSLL (provisão)', aliquota: 2.88, valor: Math.max(0, R(baseIr, 9) - a.retencoes.csll), dia: 30 },
   ];
-  const out = linhas.map((l) => ({ tributo: l.tributo, competencia: comp, base: f, aliquota: l.aliquota, valor: l.valor, vencimento: venc(l.dia >= 30 ? 28 : l.dia), fonte: 'estimativa' as const, status: 'provisionado' as const }));
+  const out: Omit<ProvisaoImposto, 'id' | 'companyId'>[] = linhas.map((l) => ({ tributo: l.tributo, competencia: comp, base: f, aliquota: l.aliquota, valor: l.valor, vencimento: venc(l.dia >= 30 ? 28 : l.dia), fonte: 'estimativa' as const, status: 'provisionado' as const }));
   if (a.issMes) out.push({ tributo: 'ISS', competencia: comp, base: f, aliquota: f ? Math.round((a.issMes / f) * 10000) / 100 : 0, valor: a.issMes, vencimento: venc(10), fonte: 'oxyfiscal' as const, status: 'provisionado' as const });
   return out;
 }
