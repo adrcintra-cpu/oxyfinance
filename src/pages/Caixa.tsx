@@ -60,20 +60,18 @@ export function Contas() {
         </div>
       </Card>
       <Modal open={modal} onClose={() => setModal(false)} title="Conectar banco por Open Finance"
-        footer={<><button className="btn glass-btn" onClick={() => setModal(false)}>Cancelar</button><button className="btn btn-primary glass-tint" disabled={!aceite || !esc.length} onClick={() => { conectarBanco(inst, tipo, esc); setModal(false); }}><LuLock />Autorizar no banco (sandbox)</button></>}>
+        footer={<><button className="btn glass-btn" onClick={() => setModal(false)}>Cancelar</button><button className="btn btn-primary glass-tint" disabled={!aceite || !esc.length} onClick={() => { conectarBanco(inst, tipo, esc); setModal(false); }}><LuLock />Continuar no banco</button></>}>
         <div className="flex flex-col gap-4">
           <p className="m-0 text-sm text-ink-2">Você será levado ao ambiente do seu banco (Pluggy Connect) para autorizar. O OxyFinance nunca vê sua senha.</p>
-          <div className="grid sm:grid-cols-2 gap-3">
-            <Field label="Instituição"><select className="select" value={inst} onChange={(x) => setInst(x.target.value)}>{['Bradesco', 'Banco do Brasil', 'Santander', 'Caixa', 'BTG Pactual', 'C6 Bank', 'Sicoob', 'Mercado Pago'].map((b) => <option key={b}>{b}</option>)}</select></Field>
-            <Field label="Titular"><Seg value={tipo} onChange={setTipo} options={[{ v: 'pj', l: 'Pessoa jurídica' }, { v: 'pf', l: 'Pessoa física' }]} /></Field>
-          </div>
+          <Field label="Instituição"><select className="select" value={inst} onChange={(x) => setInst(x.target.value)}>{['Banco do Brasil', 'Bradesco', 'BTG Pactual', 'C6 Bank', 'Caixa', 'Inter', 'Itaú', 'Mercado Pago', 'Nubank', 'Santander', 'Sicoob', 'Sicredi'].map((b) => <option key={b}>{b}</option>)}</select></Field>
+          <Field label="Titular da conta"><Seg value={tipo} onChange={setTipo} options={[{ v: 'pj', l: 'Pessoa jurídica' }, { v: 'pf', l: 'Pessoa física' }]} /></Field>
           <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-semibold text-ink-2">Dados que você compartilha (finalidade: gestão financeira)</span>
+            <span className="text-[13px] font-semibold text-ink-2">Dados que você compartilha <span className="font-normal text-muted">· finalidade: gestão financeira</span></span>
             {ESCOPOS.map((s) => (
-              <label key={s.v} className="flex gap-3 items-start text-sm"><input type="checkbox" checked={esc.includes(s.v)} onChange={(x) => setEsc(x.target.checked ? [...esc, s.v] : esc.filter((y) => y !== s.v))} className="mt-1" /><span><b>{s.l}</b><br /><span className="text-muted text-[13px]">{s.d}</span></span></label>
+              <label key={s.v} className="glass-chip rounded-[14px] flex gap-3 items-start text-sm px-3 py-2.5 cursor-pointer"><input type="checkbox" checked={esc.includes(s.v)} onChange={(x) => setEsc(x.target.checked ? [...esc, s.v] : esc.filter((y) => y !== s.v))} className="mt-0.5 accent-[#4700ff] w-4 h-4 flex-none" /><span className="flex-1"><b>{s.l}</b><span className="block text-muted text-[13px]">{s.d}</span></span></label>
             ))}
           </div>
-          <label className="flex gap-3 items-start text-[13px] text-ink-2"><input type="checkbox" checked={aceite} onChange={(x) => setAceite(x.target.checked)} className="mt-0.5" />
+          <label className="flex gap-3 items-start text-[13px] text-ink-2 rounded-[14px] px-3 py-2.5 cursor-pointer" style={{ background: 'rgb(71 0 255 / .05)' }}><input type="checkbox" checked={aceite} onChange={(x) => setAceite(x.target.checked)} className="mt-0.5 accent-[#4700ff] w-4 h-4 flex-none" />
             <span>Autorizo o compartilhamento por 12 meses, nos termos da LGPD (art. 7º, I e V) e da Resolução Conjunta nº 1/2020. Posso revogar quando quiser nesta tela ou no meu banco.</span></label>
         </div>
       </Modal>
