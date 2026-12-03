@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { LuPlus, LuRefreshCw, LuShieldCheck, LuSparkles, LuGitMerge, LuCheck, LuLock} from 'react-icons/lu';
+import { LuPlus, LuRefreshCw, LuShieldCheck, LuSparkles, LuGitMerge, LuCheck, LuLock, LuCreditCard, LuLandmark } from 'react-icons/lu';
 import { Card, Empty, Field, Kpi, Modal, PageHead, Seg, StatusTag, Valor } from '../components/ui';
 import { FluxoChart } from '../components/Charts';
 import type { Rota } from '../components/Shell';
@@ -28,23 +28,36 @@ export function Contas() {
   const [aceite, setAceite] = useState(false);
   return (
     <div className="flex flex-col gap-5">
-      <PageHead title="Contas e bancos" sub={`${e.contas.length} conta(s) de ${empresa.fantasia}, conectadas por Open Finance (Pluggy). Saldo total ${brl(e.saldoTotal)}.`}
+      <PageHead title="Contas e bancos" sub={`${e.contas.filter((c) => c.tipo !== 'cartao').length} conta(s) e ${e.contas.filter((c) => c.tipo === 'cartao').length} cartão(ões) de ${empresa.fantasia} por Open Finance. Saldo em contas: ${brl(e.saldoTotal)}.`}
         actions={<button className="btn btn-primary glass-tint" onClick={() => { setAceite(false); setModal(true); }}><LuPlus />Conectar banco</button>} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {e.contas.map((c) => (
-          <Card key={c.id} className="p-5 flex flex-col gap-3">
-            <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-[12px] grid place-items-center text-white font-bold text-sm" style={{ background: c.cor }}>{c.banco.slice(0, 2)}</span>
-              <div className="min-w-0 flex-1"><p className="m-0 font-semibold truncate">{c.apelido}</p><p className="m-0 text-xs text-muted">{c.codigoBanco} · ag {c.agencia} · {c.numero} · {c.titularTipo.toUpperCase()}</p></div>
-            </div>
-            <div className="oxy-kpi-value !text-[34px]">{brl(c.saldo)}</div>
-            <div className="flex items-center justify-between text-[13px] text-muted">
-              <span>{c.ultimaSincronizacao ? `Sincronizado ${dataHoraBr(c.ultimaSincronizacao)}` : 'Conta manual'}</span>
-              {c.consentimentoId && <button className="btn btn-sm glass-btn" onClick={() => sincronizar(c.id)}><LuRefreshCw />Sincronizar</button>}
-            </div>
-          </Card>
-        ))}
+        {[...e.contas].sort((a, b) => Number(a.tipo === 'cartao') - Number(b.tipo === 'cartao') || a.apelido.localeCompare(b.apelido)).map((c) => {
+          const cartao = c.tipo === 'cartao';
+          const cons = e.consentimentos.find((x) => x.id === c.consentimentoId);
+          const teste = /pluggy bank|sandbox/i.test(`${c.banco} ${cons?.instituicao ?? ''}`);
+          const ident = [c.codigoBanco, c.agencia && `ag ${c.agencia}`, c.numero, c.titularTipo.toUpperCase()].filter(Boolean).join(' · ');
+          return (
+            <Card key={c.id} className="p-5 flex flex-col gap-3">
+              <div className="flex items-center gap-3">
+                <span className="w-10 h-10 rounded-[12px] grid place-items-center text-white flex-none" style={{ background: cartao ? '#7c3aed' : '#2563eb' }}>{cartao ? <LuCreditCard /> : <LuLandmark />}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 font-semibold truncate">{c.apelido}</p>
+                  <p className="m-0 text-xs text-muted flex items-center gap-1.5">{cartao ? 'Cartão de crédito' : 'Conta'}{ident && ` · ${ident}`}{teste && <span className="tag plain tag-violet !h-5 ml-1">Teste</span>}</p>
+                </div>
+              </div>
+              <div>
+                <p className="m-0 text-[13px] text-muted">{cartao ? 'Fatura em aberto' : 'Saldo disponível'}</p>
+                <div className={`oxy-kpi-value !text-[34px] ${cartao ? '!text-oxy-violet' : c.saldo < 0 ? '!text-error-ink' : ''}`}>{brl(cartao ? Math.abs(c.saldo) : c.saldo)}</div>
+              </div>
+              <div className="flex items-center justify-between text-[13px] text-muted">
+                <span>{c.ultimaSincronizacao ? `Sincronizado ${dataHoraBr(c.ultimaSincronizacao)}` : 'Conta manual'}</span>
+                {c.consentimentoId && <button className="btn btn-sm glass-btn" onClick={() => sincronizar(c.id)}><LuRefreshCw />Sincronizar</button>}
+              </div>
+            </Card>
+          );
+        })}
       </div>
+      {e.contas.some((c) => c.tipo === 'cartao') && <p className="m-0 -mt-2 text-[13px] text-muted">Faturas de cartão não entram no saldo total; elas aparecem como saída no fluxo de caixa no dia do vencimento.</p>}
       <Card className="p-5 sm:p-6">
         <div className="flex items-center gap-2 mb-1"><LuShieldCheck className="text-oxy-violet" /><h2 className="card-title">Consentimentos Open Finance</h2></div>
         <p className="m-0 text-sm text-muted mb-4">Cada consentimento é seu, tem prazo e pode ser revogado a qualquer momento. O OxyFinance só lê; nunca inicia pagamentos pelo Open Finance.</p>

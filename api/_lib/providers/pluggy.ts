@@ -23,13 +23,17 @@ export const pluggy = {
     req<{ accessToken: string }>(`${BASE}/connect_token`, { method: 'POST', headers: await h(), json: { itemId, options: { clientUserId: companyId, avoidDuplicates: true, ...(process.env.PUBLIC_URL && process.env.PLUGGY_WEBHOOK_TOKEN ? { webhookUrl: `${process.env.PUBLIC_URL.replace(/\/+$/, '')}/api/webhooks/pluggy?token=${process.env.PLUGGY_WEBHOOK_TOKEN}` } : {}) } } }),
   item: async (itemId: string) => req<{ id: string; status: string; connector: { name: string; type: string }; consentExpiresAt?: string; products?: string[] }>(`${BASE}/items/${itemId}`, { headers: await h() }),
   contas: async (itemId: string) => req<{ results: { id: string; type: 'BANK' | 'CREDIT'; subtype: string; number: string; name: string; balance: number; currencyCode: string; bankData?: { transferNumber?: string }; creditData?: { creditLimit?: number; balanceCloseDate?: string; balanceDueDate?: string; brand?: string } }[] }>(`${BASE}/accounts?itemId=${itemId}`, { headers: await h() }),
-  /** Paginado; `from` em AAAA-MM-DD. Valores em reais (float) → converter para centavos com Math.round(v*100). */
+  /**
+   * GET /v2/transactions, com paginação por cursor (o /transactions antigo responde 410 para contas novas e sai do ar em 31/12/2026).
+   * Páginas de 500; `next` pode vir como cursor (vai em `after`) ou como URL completa. Valores em reais (float).
+   */
   async *transacoes(accountId: string, from: string) {
-    for (let page = 1; page < 200; page++) {
-      const r = await req<{ results: { id: string; date: string; description: string; amount: number; type: 'DEBIT' | 'CREDIT'; category?: string; paymentData?: { payer?: { documentNumber?: { value?: string }; name?: string }; receiver?: { documentNumber?: { value?: string }; name?: string } } }[]; totalPages: number }>(
-        `${BASE}/transactions?accountId=${accountId}&from=${from}&pageSize=500&page=${page}`, { headers: await h() });
-      yield* r.results;
-      if (page >= r.totalPages) break;
+    let url: string | null = `${BASE}/v2/transactions?accountId=${accountId}&dateFrom=${encodeURIComponent(`${from}T00:00:00.000Z`)}`;
+    for (let i = 0; url && i < 200; i++) {
+      const r: { results: { id: string; date: string; description: string; amount: number; type: 'DEBIT' | 'CREDIT'; category?: string; paymentData?: { payer?: { documentNumber?: { value?: string }; name?: string }; receiver?: { documentNumber?: { value?: string }; name?: string } } }[]; next?: string | null } =
+        await req(url, { headers: await h() });
+      yield* r.results ?? [];
+      url = !r.next ? null : r.next.startsWith('http') ? r.next : `${BASE}/v2/transactions?accountId=${accountId}&dateFrom=${encodeURIComponent(`${from}T00:00:00.000Z`)}&after=${encodeURIComponent(r.next)}`;
     }
   },
   /** Revogação: apaga o item na Pluggy (encerra o consentimento e a coleta). */
