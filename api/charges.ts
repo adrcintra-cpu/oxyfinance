@@ -18,8 +18,9 @@ export default handler(async (req) => {
   switch (b.acao) {
     case 'importar-nota': {
       const { empresa } = await exigirPapel(ctx, b.empresaId);
-      const { data: nf } = await fiscal.from('invoices').select('id, company_id, client_id, numero, status, competencia, valor_centavos, calculo, calculo_autorizado').eq('id', b.invoiceId).eq('company_id', b.empresaId).single();
+      const { data: nf } = await fiscal.from('invoices').select('id, company_id, client_id, numero, status, ambiente, competencia, valor_centavos, calculo, calculo_autorizado').eq('id', b.invoiceId).eq('company_id', b.empresaId).single();
       if (!nf || nf.status !== 'autorizada') throw new HttpError(409, 'Só notas autorizadas viram conta a receber');
+      if (nf.ambiente === 'homologacao' && ambienteDaOrg(empresa.organizations) === 'producao') throw new HttpError(409, 'Nota de homologação não tem valor fiscal e não vira conta a receber em produção');
       const liquido = nf.calculo_autorizado?.totais?.valorLiquido ?? nf.calculo?.totais?.valorLiquido ?? nf.valor_centavos; // líquido de retenções
       const venc = b.vencimento ?? addDias(new Date().toISOString().slice(0, 10), 15);
       const { data: cat } = await db.from('categories').select('id').is('org_id', null).eq('grupo', 'receita_bruta').limit(1).single();
