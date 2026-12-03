@@ -16,11 +16,13 @@ const ESCOPOS: { v: ConsentimentoBancario['escopos'][0]; l: string; d: string }[
   { v: 'INVESTMENTS', l: 'Investimentos', d: 'Posição de aplicações (opcional)' },
 ];
 
+const BANCOS = ['Nubank', 'Itaú', 'Itaú Empresas', 'Bradesco', 'Bradesco Empresas', 'Banco do Brasil', 'Caixa', 'Santander', 'Inter', 'Inter Empresas', 'C6 Bank', 'BTG Pactual', 'BTG Empresas', 'XP', 'Rico', 'Clear', 'Sicoob', 'Sicredi', 'Banrisul', 'BRB', 'Banco do Nordeste', 'Safra', 'Original', 'PagBank', 'Mercado Pago', 'PicPay', 'Neon', 'Next', 'Will Bank', 'Banco Pan', 'BV', 'Cora', 'Stone', 'Asaas', 'Ailos', 'Unicred', 'Cresol', 'Agibank', 'Daycoval', 'Sofisa Direto', 'Banco ABC', 'Modal', 'Genial', 'Nomad', 'Wise', 'Avenue', 'Banco Toyota', 'Banco Mercedes-Benz', 'Itaú Personnalité', 'Santander Select', 'Bradesco Prime'].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
 export function Contas() {
   const { conectarBanco, revogarConsentimento, sincronizar, empresa } = useApp();
   const e = useEmpresaData();
   const [modal, setModal] = useState(false);
-  const [inst, setInst] = useState('Bradesco');
+  const [inst, setInst] = useState('');
   const [tipo, setTipo] = useState<'pj' | 'pf'>(empresa.tipo);
   const [esc, setEsc] = useState<ConsentimentoBancario['escopos']>(['ACCOUNTS', 'TRANSACTIONS']);
   const [aceite, setAceite] = useState(false);
@@ -60,10 +62,13 @@ export function Contas() {
         </div>
       </Card>
       <Modal open={modal} onClose={() => setModal(false)} title="Conectar banco por Open Finance"
-        footer={<><button className="btn glass-btn" onClick={() => setModal(false)}>Cancelar</button><button className="btn btn-primary glass-tint" disabled={!aceite || !esc.length} onClick={() => { conectarBanco(inst, tipo, esc); setModal(false); }}><LuLock />Continuar no banco</button></>}>
+        footer={<><button className="btn glass-btn" onClick={() => setModal(false)}>Cancelar</button><button className="btn btn-primary glass-tint" disabled={!aceite || !esc.length || !inst.trim()} onClick={() => { conectarBanco(inst, tipo, esc); setModal(false); }}><LuLock />Continuar no banco</button></>}>
         <div className="flex flex-col gap-4">
           <p className="m-0 text-sm text-ink-2">Você será levado ao ambiente do seu banco (Pluggy Connect) para autorizar. O OxyFinance nunca vê sua senha.</p>
-          <Field label="Instituição"><select className="select" value={inst} onChange={(x) => setInst(x.target.value)}>{['Banco do Brasil', 'Bradesco', 'BTG Pactual', 'C6 Bank', 'Caixa', 'Inter', 'Itaú', 'Mercado Pago', 'Nubank', 'Santander', 'Sicoob', 'Sicredi'].map((b) => <option key={b}>{b}</option>)}</select></Field>
+          <Field label="Instituição" hint="Digite para buscar. Na próxima tela, a Pluggy mostra todas as instituições disponíveis no Open Finance.">
+            <input className="input" list="oxy-bancos" value={inst} onChange={(x) => setInst(x.target.value)} placeholder="Ex.: Nubank" autoComplete="off" />
+            <datalist id="oxy-bancos">{BANCOS.map((b) => <option key={b} value={b} />)}</datalist>
+          </Field>
           <Field label="Titular da conta"><Seg value={tipo} onChange={setTipo} options={[{ v: 'pj', l: 'Pessoa jurídica' }, { v: 'pf', l: 'Pessoa física' }]} /></Field>
           <div className="flex flex-col gap-2">
             <span className="text-[13px] font-semibold text-ink-2">Dados que você compartilha <span className="font-normal text-muted">· finalidade: gestão financeira</span></span>
